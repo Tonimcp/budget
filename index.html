@@ -365,10 +365,11 @@ $("#reserve").addEventListener("click",async()=>{
       const resumen=[...T.lines.map(fmt),
         state.disc>0?"Descuento: "+eur(-state.disc):"",
         T.monthly?"Después, cada mes (sin IVA): "+eur(T.monthly):""].filter(Boolean).join("||");
-      const r=await fetch(WEBHOOK_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      const body=new URLSearchParams({
         to, cliente:$("#cli").value.trim(), negocio:$("#neg").value.trim(), resumen,
-        total:eur(state.total), senal:eur(state.signal), firma:pad.toDataURL("image/png")})});
-      if(!r.ok) throw new Error(r.status);
+        total:eur(state.total), senal:eur(state.signal), firma:pad.toDataURL("image/png")});
+      /* Petición "simple" (sin preflight) para que el navegador no la bloquee por CORS; la respuesta de Make es opaca. */
+      await fetch(WEBHOOK_URL,{method:"POST",mode:"no-cors",body});
       $("#mdemo").textContent=`Hemos enviado el presupuesto a ${to} con copia a ${COPIA}.`;
     }catch(e){
       $("#mt").textContent="No se pudo enviar";
