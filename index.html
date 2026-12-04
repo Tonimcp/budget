@@ -125,6 +125,11 @@ main .sec:first-child{margin-top:0}
 .card.on .radio{border-color:var(--indigo)}
 .card.on .radio::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--grad)}
 .link{display:inline-block;margin-top:8px;font-size:12.5px;color:var(--indigo);text-decoration:none;font-weight:600}
+.amounts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.amounts label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}
+.amounts span{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:15px;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:600}
+.amounts input{width:100%;min-width:0;font:inherit;font-size:15px;font-weight:500;border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:rgba(255,255,255,.95);color:var(--ink);text-align:right}
+.amounts-note{font-size:12px;color:var(--muted);margin-top:6px}
 .hours{display:flex;align-items:center;gap:10px;margin-top:12px}
 .hours button{width:34px;height:34px;border-radius:11px;border:1px solid #fff;background:rgba(255,255,255,.9);box-shadow:var(--shadow);font-size:18px;font-weight:600;cursor:pointer;color:var(--ink)}
 .hours output{min-width:56px;text-align:center;font-weight:600}
@@ -353,7 +358,8 @@ const SERVICES = {
   }
 };
 
-const state = {sel:new Set(), plan:null, hours:5};
+const state = {sel:new Set(), plan:null, hours:5, custom:{}};
+const customAmt = id => state.custom[id] || (state.custom[id] = {m:0,o:0}); // importes manuales de los servicios "a medida"
 const WEBHOOK_URL = "https://hook.eu2.make.com/xy2k5rnr2vmomykyca90w8d4ss31oc0w"; // Webhook de Make que envía el email (Gmail de hola@). Vacío = modo demostración.
 const COPIA = "hola@appseoysem.com";
 const eur = n => { const r=Math.round(n*100)/100, neg=r<0, [i,d]=Math.abs(r).toFixed(2).split("."); const g=i.replace(/\B(?=(\d{3})+(?!\d))/g,"."); return (neg?"−":"")+(d==="00"?g:g+","+d)+" €"; };
@@ -375,7 +381,8 @@ function render(){
       else if(it.monthly) price=`<div class="price num">${locked?`<s>${eur(it.monthly)}</s>`:eur(it.monthly)}<small>${locked?"incluido":"/mes"}</small></div>`;
       else price=`<div class="price num">${it.from?"Desde ":""}${eur(it.once)}<small>pago único</small></div>`;
       const ctrl = isRadio ? `<span class="radio"></span>` : `<span class="sw"></span>`;
-      const extra = (it.hourly && on) ? `<div class="hours" data-stop><button type="button" data-h="-1" aria-label="Menos horas">−</button><output class="num">${state.hours} h</output><button type="button" data-h="1" aria-label="Más horas">+</button><span class="num" style="font-size:13px;color:var(--muted)">${eur(state.hours*it.hourly)}</span></div>` : "";
+      const cu = (it.custom && on) ? customAmt(it.id) : null;
+      const extra = cu ? `<div class="amounts" data-stop><label>Cuota mensual<span><input type="number" inputmode="decimal" min="0" step="any" placeholder="0" data-c="${it.id}" data-k="m" value="${cu.m||""}" aria-label="Cuota mensual de ${it.name} en euros"> €</span></label><label>Pago único<span><input type="number" inputmode="decimal" min="0" step="any" placeholder="0" data-c="${it.id}" data-k="o" value="${cu.o||""}" aria-label="Pago único de ${it.name} en euros"> €</span></label></div><div class="amounts-note" data-stop>Importes sin IVA</div>` : (it.hourly && on) ? `<div class="hours" data-stop><button type="button" data-h="-1" aria-label="Menos horas">−</button><output class="num">${state.hours} h</output><button type="button" data-h="1" aria-label="Más horas">+</button><span class="num" style="font-size:13px;color:var(--muted)">${eur(state.hours*it.hourly)}</span></div>` : "";
       const link = it.url ? `<a class="link" data-stop href="${it.url}" target="_blank" rel="noopener">Ver ${it.url.replace("https://","")}</a>` : "";
       const tag = locked ? `<span class="tag ok">Incluido en tu plan</span>` : (it.tag?`<span class="tag">${it.tag}</span>`:"");
       h += `<div class="card ${on&&!locked?"on":""} ${locked?"locked":""}" tabindex="0" role="${isRadio?"radio":"checkbox"}" aria-checked="${on||locked}" data-g="${gid}" data-id="${it.id}">${ctrl}<div class="txt"><h3>${it.name}</h3><div class="desc">${it.desc}</div>${tag} ${link}${extra}</div>${price}</div>`;
@@ -389,11 +396,12 @@ function findItem(id){ for(const g of Object.values(SERVICES)) for(const it of g
 
 function totals(){
   const lines=[]; let once=0, monthly=0, hours=0;
-  if(state.plan){ const p=findItem(state.plan); if(p.custom) lines.push({n:p.name,t:"A medida"}); else { monthly+=p.monthly; once+=p.once; lines.push({n:p.name,m:p.monthly,o:p.once}); } }
+  const addCustom=it=>{ const c=customAmt(it.id); if(c.m||c.o){ monthly+=c.m; once+=c.o; lines.push({n:it.name,m:c.m,o:c.o}); } else lines.push({n:it.name,t:"A medida"}); };
+  if(state.plan){ const p=findItem(state.plan); if(p.custom) addCustom(p); else { monthly+=p.monthly; once+=p.once; lines.push({n:p.name,m:p.monthly,o:p.once}); } }
   for(const id of state.sel){
     const it=findItem(id);
     if(planIncludes(it)) continue;
-    if(it.custom){ lines.push({n:it.name,t:"A medida"}); continue; }
+    if(it.custom){ addCustom(it); continue; }
     if(it.hourly){ const v=state.hours*it.hourly; hours+=v; lines.push({n:`${it.name} (${state.hours} h)`,o:v}); continue; }
     if(it.monthly){ monthly+=it.monthly; lines.push({n:it.name,m:it.monthly}); }
     if(it.once){ once+=it.once; lines.push({n:it.name+(it.from?" (desde)":""),o:it.once}); }
@@ -409,8 +417,8 @@ function countTo(el,val){
   (function f(t){const k=Math.min(1,(t-t0)/350);const v=from+(val-from)*(1-Math.pow(1-k,3));el.textContent=eur(Math.round(v));if(k<1)requestAnimationFrame(f);else shown=val})(t0);
 }
 
-function update(){
-  render();
+function update(keep){
+  if(keep!==true) render();
   const T=totals();
   let s=`<div class="row head"><span>Concepto</span><span>Importe</span></div>`;
   if(!T.lines.length) s+=`<div class="empty">Elige los servicios que necesitas y verás aquí el total.</div>`;
@@ -448,6 +456,11 @@ function update(){
 }
 
 /* Eventos */
+document.addEventListener("input",e=>{
+  const i=e.target.closest&&e.target.closest("input[data-c]"); if(!i) return;
+  customAmt(i.dataset.c)[i.dataset.k]=Math.max(0,parseFloat(String(i.value).replace(",","."))||0);
+  update(true);
+});
 document.addEventListener("click",e=>{
   const hb=e.target.closest("[data-h]");
   if(hb){ state.hours=Math.min(200,Math.max(1,state.hours+Number(hb.dataset.h))); update(); return; }
