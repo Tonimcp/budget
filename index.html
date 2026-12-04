@@ -284,12 +284,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.c
 
     <section class="sec firma" id="firma">
       <h2>Firma y reserva</h2>
-      <p class="sub">Firma con el dedo y recibe el presupuesto firmado por email. La señal para reservar es del 20 %.</p>
+      <p class="sub">Firma con el dedo y recibe el presupuesto firmado por email.</p>
       <div class="sig">
         <canvas id="pad" aria-label="Zona de firma"></canvas>
         <div class="bar"><span id="sighint">Firma aquí</span><button id="clear" type="button">Borrar</button></div>
         <label class="mail" for="mail">Email del cliente (recibirá el presupuesto firmado)<input id="mail" type="email" autocomplete="off" placeholder="cliente@empresa.com"></label>
-        <label class="legal"><input type="checkbox" id="ok"><span>Acepto este presupuesto y las condiciones. El resto se paga al empezar el trabajo.</span></label>
+        <label class="legal"><input type="checkbox" id="ok"><span>Acepto este presupuesto y las condiciones.</span></label>
         <div class="cta2">
           <button class="btn main" id="reserve" type="button" disabled>Reservar</button>
           <a class="btn ghost" href="https://cal.com/toni-caceres/marketing-ai" target="_blank" rel="noopener">Hablar con Toni (15 min)</a>
@@ -316,7 +316,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.c
 
 <script>
 /* ===== CATÁLOGO: edita precios aquí ===== */
-const IVA = 0.21, SENAL = 0.20;
+const IVA = 0.21;
 const SERVICES = {
   planes: {
     title: "Plan con agentes de IA", sub: "agency.appseoysem.com · elige uno o ninguno", type: "radio",
@@ -432,16 +432,15 @@ function update(){
     }
     s+=`<div class="row"><span>IVA 21 %</span><span class="num">${eur(iva)}</span></div>`;
     s+=`<div class="row big"><span>Total con IVA</span><span class="num">${eur(total)}</span></div>`;
-    s+=`<div class="row"><span>Señal para reservar (20 %)</span><span class="num"><b>${eur(total*SENAL)}</b></span></div>`;
     if(T.monthly) s+=`<div class="row"><span>Después, cada mes (sin IVA)</span><span class="num">${eur(T.monthly)}</span></div>`;
   }
   $("#sum").innerHTML=s;
   countTo($("#dockTot"),total);
   $("#dockMo").textContent = T.monthly ? `luego ${eur(T.monthly*(1+IVA))}/mes con IVA` : (T.lines.length?"sin cuotas mensuales":"elige un servicio");
-  state.total=total; state.signal=total*SENAL; state.count=T.lines.length;
+  state.total=total; state.count=T.lines.length;
   const n=T.lines.length;
   $("#kTot").textContent=eur(total);
-  $("#kSig").textContent=n?`Señal del 20 %: ${eur(total*SENAL)}`:"Elige un servicio";
+  $("#kSig").textContent=n?"Hoy, IVA incluido":"Elige un servicio";
   $("#kMo").textContent=T.monthly?eur(T.monthly*(1+IVA)):"—";
   $("#kMoSub").textContent=T.monthly?`${eur(T.monthly)} sin IVA`:(n?"Sin cuotas mensuales":"Elige un servicio");
   $("#monCount").textContent=`${n} servicio${n===1?"":"s"}`;
@@ -491,7 +490,7 @@ document.querySelectorAll(".js-sign").forEach(b=>b.addEventListener("click",e=>{
 $("#reserve").addEventListener("click",async()=>{
   const T=totals(), to=$("#mail").value.trim();
   $("#mt").textContent="Presupuesto firmado";
-  $("#mp").textContent=`${$("#cli").value||"Cliente"} (${$("#neg").value||"negocio"}): señal de ${eur(state.signal)} sobre un total de ${eur(state.total)} con IVA.`;
+  $("#mp").textContent=`${$("#cli").value||"Cliente"} (${$("#neg").value||"negocio"}): total de ${eur(state.total)} con IVA.`;
   if(!WEBHOOK_URL){
     $("#mdemo").innerHTML=`<b>Versión de prueba:</b> el email todavía no está conectado. Cuando lo esté, se enviará a ${to} con copia a ${COPIA}.`;
   } else {
@@ -503,7 +502,7 @@ $("#reserve").addEventListener("click",async()=>{
         T.monthly?"Después, cada mes (sin IVA): "+eur(T.monthly):""].filter(Boolean).join("||");
       const body=new URLSearchParams({
         to, cliente:$("#cli").value.trim(), negocio:$("#neg").value.trim(), resumen,
-        total:eur(state.total), senal:eur(state.signal), firma:pad.toDataURL("image/png")});
+        total:eur(state.total), firma:pad.toDataURL("image/png")});
       /* Petición "simple" (sin preflight) para que el navegador no la bloquee por CORS; la respuesta de Make es opaca. */
       await fetch(WEBHOOK_URL,{method:"POST",mode:"no-cors",body});
       $("#mdemo").textContent=`Hemos enviado el presupuesto a ${to} con copia a ${COPIA}.`;
